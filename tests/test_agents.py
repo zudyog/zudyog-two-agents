@@ -87,3 +87,27 @@ def test_pair_gives_up_after_max_rounds_and_says_so():
         replies += [msg("draft"), msg("FIX: still wrong")]
     answer, ok = agents.run_pair(chat_fn=Fake(*replies), log=quiet)
     assert answer == "draft" and ok is False
+
+
+def test_only_a_bare_ok_counts():
+    for reply in ("OK", "ok.", "OK!"):
+        assert agents.run_checker("q", "n", "d", chat_fn=Fake(msg(reply)))[0] is True
+    for reply in ("OK, but the sum is wrong", "OKAY", "FIX: wrong. OK", ""):
+        assert agents.run_checker("q", "n", "d", chat_fn=Fake(msg(reply)))[0] is False
+
+
+def test_cut_off_draft_is_not_sent_to_the_checker():
+    fake = Fake(msg("The total cost is calculated as follows:"), msg("4300 rupees"), msg("OK"))
+    answer, ok = agents.run_pair(chat_fn=fake, log=quiet)
+    assert (answer, ok) == ("4300 rupees", True)
+    assert len(fake.seen) == 3        # writer, writer, checker: the cut-off draft never reached the checker
+
+
+def test_missing_note_stops_with_a_message():
+    answer, ok = agents.run_pair(note="nope.txt", chat_fn=Fake(), log=quiet)
+    assert ok is False and answer.startswith("No such note")
+
+
+def test_empty_writer_reply_does_not_crash():
+    fake = Fake(msg(None), msg("4300 rupees"), msg("OK"))
+    assert agents.run_pair(chat_fn=fake, log=quiet) == ("4300 rupees", True)

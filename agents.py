@@ -38,7 +38,7 @@ def run_writer(messages, model=DEFAULT_MODEL, chat_fn=chat, log=print):
         response = chat_fn(model=model, messages=messages, tools=TOOLS, think=False)
         messages.append(response.message)
         if not response.message.tool_calls:
-            return response.message.content
+            return (response.message.content or "").strip()
         for call in response.message.tool_calls:
             name, args = call.function.name, call.function.arguments
             result = run_tool(name, args)
@@ -52,18 +52,28 @@ def run_checker(question, note_text, draft, model=DEFAULT_MODEL, chat_fn=chat):
     prompt = f"Question: {question}\n\nNote:\n{note_text}\n\nDraft answer:\n{draft}"
     response = chat_fn(model=model, messages=[{"role": "system", "content": CHECKER_RULES}, {"role": "user", "content": prompt}], think=False)
     reply = (response.message.content or "").strip()
-    return reply.upper().startswith("OK"), reply
+    return reply.rstrip(".! ").upper() == "OK", reply     # only a bare OK counts: "OK, but ..." or "FIX: ... OK" does not
+
+
+def looks_cut_off(draft):
+    """A draft that is empty or ends with a colon was cut off. We do not even ask the checker: a small model may approve it."""
+    return not draft.strip() or draft.rstrip().endswith(":")
 
 
 def run_pair(question=DEFAULT_QUESTION, note=DEFAULT_NOTE, model=DEFAULT_MODEL, chat_fn=chat, log=print):
     """Writer drafts, checker judges, the writer fixes, up to MAX_ROUNDS drafts. Returns (answer, checked_ok)."""
     note_text = read_note(note)   # our code reads the note for the checker, so the checker never trusts the writer's copy
+    if note_text.startswith(("No such note", "Blocked", "Could not read")):
+        return note_text, False
     messages = [{"role": "system", "content": WRITER_RULES}, {"role": "user", "content": f"{question} (The note is {note}.)"}]
     draft = ""
     for round_number in range(1, MAX_ROUNDS + 1):
         draft = run_writer(messages, model, chat_fn, log)
         log(f"round {round_number} draft: {draft}")
-        ok, reply = run_checker(question, note_text, draft, model, chat_fn)
+        if looks_cut_off(draft):
+            ok, reply = False, "FIX: the draft is cut off. Write the complete answer with the final number."
+        else:
+            ok, reply = run_checker(question, note_text, draft, model, chat_fn)
         log(f"round {round_number} checker: {reply}")
         if ok:
             return draft, True

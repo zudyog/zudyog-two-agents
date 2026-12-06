@@ -16,16 +16,17 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python agents.py             # default question about notes/trip-plan.txt
 python agents.py qwen3 "What is on the shopping list?"
-pytest -q                    # 9 tests, a fake model: no Ollama needed
+pytest -q                    # 13 tests, a fake model: no Ollama needed
 ```
 
-## What we saw (macOS, qwen3, 8 real runs of the default question)
+## What we saw (macOS, qwen3, default question, 10 real runs of the final code)
 
 - The correct answer is 4300 rupees (2 nights x 800 + 1200 + 3 days x 500).
-- In 7 of 8 runs the writer's FIRST draft was wrong (3800 rupees, it added the nightly price and the daily food price once each instead of multiplying); the checker answered `FIX` all 7 times.
-- 5 of 8 runs ended with a correct draft and `OK`. 2 of 8 ended without a confirmation: the checker kept answering `FIX` although the draft was right, so the code stopped after 3 rounds and said so.
-- 1 of 8 runs: the writer's draft was cut off ("... as follows:") and the checker still said `OK`. A checker can approve a bad draft.
-- The same model plays both agents, so the checker shares the writer's weaknesses. Two agents are not a guarantee. Earlier versions of the note (with a `Budget` line, or "3 days" for the hostel nights) made the checker confused: 0 of 5 runs confirmed. We changed the note, not the model.
+- In 9 of 10 runs the writer's FIRST draft was wrong: 3800 rupees (it added 800 + 800 + 1200 + 500 + 500 instead of multiplying the food price by 3 days). The checker answered `FIX` and explained the right sum in all 9. In the 10th run the first draft was a longer, multi-line answer that we did not inspect; the checker answered `FIX` (with a mistaken reason: "food for 2 days").
+- 9 of 10 runs ended with a correct draft and `OK`. 1 of 10 ended without a confirmation: the checker kept answering `FIX`, so the code stopped after 3 drafts and said so.
+- The same model plays both agents, so the checker shares the writer's weaknesses. Two agents are not a guarantee.
+- Earlier versions of the note (with a `Budget` line, or without the number of nights) made the checker confused: it confirmed 0 of 5 runs. We changed the note, not the model. In an earlier round of 8 runs with the note as it is now, 5 ended `OK` and 2 did not; so expect some runs not to be confirmed.
+- Not verified: other models, and why the checker sometimes keeps saying `FIX` on a correct draft.
 
 ## Limits
 
