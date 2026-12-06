@@ -48,7 +48,7 @@ def run_writer(messages, model=DEFAULT_MODEL, chat_fn=chat, log=print):
 
 
 def run_checker(question, note_text, draft, model=DEFAULT_MODEL, chat_fn=chat):
-    """The checker agent: no tools. Returns (ok, reply). Anything that does not start with OK counts as a problem."""
+    """The checker agent: no tools. Returns (ok, reply). Only a bare OK counts as OK; anything else is a problem."""
     prompt = f"Question: {question}\n\nNote:\n{note_text}\n\nDraft answer:\n{draft}"
     response = chat_fn(model=model, messages=[{"role": "system", "content": CHECKER_RULES}, {"role": "user", "content": prompt}], think=False)
     reply = (response.message.content or "").strip()
